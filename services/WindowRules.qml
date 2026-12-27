@@ -87,7 +87,7 @@ Singleton {
     }
 
     // The open window a rule is about, or null
-    function windowFor(rule: var): HyprlandToplevel {
+    function windowFor(rule: var): var {
         if (!rule?.class)
             return null;
         const cls = rule.class.trim().toLowerCase();

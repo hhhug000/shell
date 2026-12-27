@@ -13,19 +13,26 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property var toplevels: Hyprland.toplevels
-    readonly property var workspaces: Hyprland.workspaces
-    readonly property var monitors: Hyprland.monitors
+    // NOTE(fork): on KDE Plasma the screens, workspaces and windows come from KWin instead (kwin.cpp in the
+    // Caelestia.Services plugin), as objects with the same properties. Hyprland is not touched there, and
+    // what only it can do is left out
+    readonly property bool onKWin: KWin.available
 
-    readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
+    readonly property var toplevels: onKWin ? KWin.toplevels : Hyprland.toplevels
+    readonly property var workspaces: onKWin ? KWin.workspaces : Hyprland.workspaces
+    readonly property var monitors: onKWin ? KWin.monitors : Hyprland.monitors
+
+    readonly property var focusedWorkspace: onKWin ? KWin.focusedWorkspace : Hyprland.focusedWorkspace
     // NOTE(fork): the name of the workspace really in view, straight from Hyprland's own events.
     // Quickshell's focusedWorkspace can lag behind (on Hyprland 0.57 it misses some switches), and
     // putting the view back on a stale one after a drop recreated a workspace already left
     property string activeWsName: ""
     readonly property string currentWsName: activeWsName || (focusedWorkspace?.name ?? "1")
-    readonly property HyprlandMonitor focusedMonitor: Hyprland.focusedMonitor
+    readonly property var focusedMonitor: onKWin ? KWin.focusedMonitor : Hyprland.focusedMonitor
     readonly property int activeWsNumber: Math.max(0, Number(focusedWorkspace?.address) || 0)
-    readonly property HyprlandToplevel activeToplevel: {
+    readonly property var activeToplevel: {
+        if (onKWin)
+            return KWin.activeToplevel;
         const t = Hyprland.activeToplevel;
         return isSpecialWorkspace(t?.workspace ?? null) || focusedWorkspace?.toplevels.values.length > 0 ? t : null;
     }
@@ -42,14 +49,14 @@ Singleton {
     readonly property alias options: extras.options
     readonly property alias devices: extras.devices
 
-    readonly property HyprlandWorkspace focusedSpecialWorkspace: specialWorkspaceFor(focusedMonitor)
-    property HyprlandWorkspace lastSpecialWorkspace
+    readonly property var focusedSpecialWorkspace: specialWorkspaceFor(focusedMonitor)
+    property var lastSpecialWorkspace: null
 
     // Whether a screen of the shell has no monitor of Hyprland's tracked for it. That happens when a display is plugged in
     // while the shell is running and its add is missed: nothing then knows which workspace the screen is on, so the notch
     // takes the screen for an empty desktop and the bar's workspaces have nothing to click. Reads the monitor list itself
     // (not monitorFor) so it is re-worked out when the list changes
-    readonly property bool untrackedScreen: Quickshell.screens.some(s => !Hyprland.monitors.values.some(m => m.name === s.name))
+    readonly property bool untrackedScreen: !onKWin && Quickshell.screens.some(s => !Hyprland.monitors.values.some(m => m.name === s.name))
     property int resyncAttempts
 
     // NOTE(fork): the size each window was last seen at on the workspace in view, by address, as
@@ -94,36 +101,43 @@ Singleton {
     signal configReloaded
 
     function dispatch(request: string): void {
-        Hyprland.dispatch(request);
+        // In Hyprland's own language, so there is nobody to send it to
+        if (!onKWin)
+            Hyprland.dispatch(request);
     }
 
-    function hasFullscreenWindowOnWs(ws: HyprlandWorkspace): bool {
+    function hasFullscreenWindowOnWs(ws: var): bool {
         return ws?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
     }
 
-    function hasFullscreenWindow(mon: HyprlandMonitor): bool {
+    function hasFullscreenWindow(mon: var): bool {
+        // A desktop of KWin's is on every screen, so its windows can be on another one
+        if (onKWin)
+            return mon?.activeWorkspace?.toplevels.values.some(t => t.monitor === mon && t.lastIpcObject.fullscreen > 1) ?? false;
         const special = specialWorkspaceFor(mon);
         return special ? hasFullscreenWindowOnWs(special) : hasFullscreenWindowOnWs(mon?.activeWorkspace);
     }
 
-    function hasTiledWindowOnWs(ws: HyprlandWorkspace): bool {
+    function hasTiledWindowOnWs(ws: var): bool {
         return ws?.toplevels.values.some(t => !isToplevelIgnored(t, GlobalConfig.bar.workspaces.ignoredTags) && !t.lastIpcObject.floating) ?? false;
     }
 
-    function hasTiledWindow(mon: HyprlandMonitor): bool {
+    function hasTiledWindow(mon: var): bool {
+        if (onKWin)
+            return mon?.activeWorkspace?.toplevels.values.some(t => t.monitor === mon && !t.lastIpcObject.floating) ?? false;
         const special = specialWorkspaceFor(mon);
         return special ? hasTiledWindowOnWs(special) : hasTiledWindowOnWs(mon?.activeWorkspace);
     }
 
-    function workspaceByAddress(ws: string): HyprlandWorkspace {
+    function workspaceByAddress(ws: string): var {
         return ws ? workspaces.values.find(w => w.address === ws) ?? null : null;
     }
 
-    function isSpecialWorkspace(ws: HyprlandWorkspace): bool {
+    function isSpecialWorkspace(ws: var): bool {
         return ws?.lastIpcObject.type === "special";
     }
 
-    function specialWorkspaceFor(mon: HyprlandMonitor): HyprlandWorkspace {
+    function specialWorkspaceFor(mon: var): var {
         return workspaceByAddress(mon?.lastIpcObject.specialWorkspace?.address ?? "");
     }
 
@@ -133,7 +147,16 @@ Singleton {
         return '"' + value.replace(/[\x00-\x1f\\";]/g, c => "\\" + c.charCodeAt(0).toString().padStart(3, "0")) + '"';
     }
 
+    // Whether a workspace is one of those a screen has. Hyprland gives each to one, and KWin all to all
+    function isWorkspaceOn(ws: var, mon: var): bool {
+        return onKWin || ws?.monitor === mon;
+    }
+
     function focusWorkspace(ws: var): void {
+        if (onKWin) {
+            KWin.focusWorkspace(String(ws));
+            return;
+        }
         dispatch(`hl.dsp.focus({ workspace = ${luaString(String(ws))} })`);
     }
 
@@ -141,6 +164,10 @@ Singleton {
     // workspace in a bar belongs to that bar's screen. Plain focusWorkspace would send the focus off to whichever monitor
     // holds the workspace, so on the second screen a click on another monitor's workspace seemed to do nothing
     function focusWorkspaceOnMonitor(ws: var, monitorName: string): void {
+        if (onKWin) {
+            KWin.focusWorkspace(String(ws));
+            return;
+        }
         dispatch(`hl.dsp.focus({ monitor = ${luaString(monitorName)} })`);
         dispatch(`hl.dsp.focus({ workspace = ${luaString(String(ws))}, on_current_monitor = true })`);
     }
@@ -157,6 +184,10 @@ Singleton {
     function focusWindow(address: string): void {
         if (!address)
             return;
+        if (onKWin) {
+            KWin.focusWindow(address);
+            return;
+        }
 
         dispatch(`hl.dsp.focus({ window = "address:0x${address}" })`);
     }
@@ -165,6 +196,10 @@ Singleton {
     function moveWindowToWorkspace(address: string, ws: int): void {
         if (!address)
             return;
+        if (onKWin) {
+            KWin.moveWindowToWorkspace(address, ws);
+            return;
+        }
 
         dispatch(`hl.dsp.window.move({ workspace = ${ws}, follow = false, window = "address:0x${address}" })`);
     }
@@ -181,6 +216,11 @@ Singleton {
     function moveWindowToWorkspaceSplit(address: string, ws: int, dir: string, besideAddress: string): void {
         if (!address || !dir)
             return;
+        // KWin has no layout to split, so only the workspace is left to change
+        if (onKWin) {
+            KWin.moveWindowToWorkspace(address, ws);
+            return;
+        }
 
         const previous = root.currentWsName;
         root.focusWorkspace(ws);
@@ -241,6 +281,10 @@ Singleton {
     function moveWindowBetween(address: string, ws: int, dir: string, besideAddress: string, outerAddress: string, ratioDelta: real): void {
         if (!address || !dir || !besideAddress || !outerAddress)
             return;
+        if (onKWin) {
+            KWin.moveWindowToWorkspace(address, ws);
+            return;
+        }
 
         const previous = root.currentWsName;
         root.focusWorkspace(ws);
@@ -265,6 +309,10 @@ Singleton {
     function moveWindowToEdge(address: string, ws: int, dir: string, windows: var): void {
         if (!address || !dir || !windows?.length)
             return;
+        if (onKWin) {
+            KWin.moveWindowToWorkspace(address, ws);
+            return;
+        }
 
         const across = dir === "l" || dir === "r";
         const first = dir === "l" || dir === "u";
@@ -406,7 +454,12 @@ Singleton {
         focusWorkspace(openSpecials[nextIndex].name);
     }
 
-    function monitorFor(screen: ShellScreen): HyprlandMonitor {
+    function monitorFor(screen: ShellScreen): var {
+        if (onKWin) {
+            // Read so that this is worked out again when a screen comes or goes
+            KWin.monitors.values;
+            return screen ? KWin.monitorNamed(screen.name) : null;
+        }
         return Hyprland.monitorFor(screen);
     }
 
@@ -414,11 +467,11 @@ Singleton {
         return name.startsWith("special:") ? name.slice("special:".length) : name;
     }
 
-    function toplevelsForWs(ws: string, ignoredTags = []): list<HyprlandToplevel> {
+    function toplevelsForWs(ws: string, ignoredTags = []): list<QtObject> {
         return ws ? toplevels.values.filter(t => t.workspace?.address === ws && !isToplevelIgnored(t, ignoredTags)) : [];
     }
 
-    function isToplevelIgnored(toplevel: HyprlandToplevel, ignoredTags = []): bool {
+    function isToplevelIgnored(toplevel: var, ignoredTags = []): bool {
         const ipc = toplevel?.lastIpcObject;
         if (!ipc?.class || !ipc.mapped)
             return true;
@@ -433,6 +486,8 @@ Singleton {
     }
 
     function reloadDynamicConfs(): void {
+        if (onKWin)
+            return;
         // hl.bind adds rather than replaces, and this runs on every reload, so unbind first
         // or each run stacks another copy of the same bind.
         // NOTE(fork): the two statements are separated by a space, not a ";": batchMessage joins its
@@ -503,6 +558,8 @@ Singleton {
     // NOTE(fork): installing or removing a plugin takes its combination or gives it back without a
     // Hyprland reload
     onPluginBindsChanged: {
+        if (onKWin)
+            return;
         const gone = Object.values(heldBinds).filter(keys => !Object.values(pluginBinds).includes(keys));
         if (gone.length > 0)
             extras.batchMessage(gone.map(keys => `eval pcall(hl.unbind, "${keys}")`));
@@ -522,7 +579,7 @@ Singleton {
 
         interval: 3000
         repeat: true
-        running: checks < 4
+        running: !root.onKWin && checks < 4
         onTriggered: {
             checks++;
             root.checkDynamicConfs();
@@ -577,11 +634,11 @@ Singleton {
             }
         }
 
-        target: Hyprland
+        target: root.onKWin ? null : Hyprland
     }
 
     Process {
-        running: true
+        running: !root.onKWin
         command: ["hyprctl", "activeworkspace", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {

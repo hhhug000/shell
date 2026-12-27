@@ -18,21 +18,21 @@ Item {
 
     property var zOrder: ({}) // address -> clients request index
     property var clientProps: ({}) // address -> { rounding, rounding_power, border_size }
-    property list<HyprlandToplevel> clients: sortClients(zOrder)
+    property list<QtObject> clients: sortClients(zOrder)
 
     readonly property var shellComponents: ShellState.componentsFor(screen)
     property var frozenCoverage // ItemGrabResult, keeps the grabbed image alive
 
     readonly property int borderWidth: 1
 
-    function rectForClient(client: HyprlandToplevel): rect {
+    function rectForClient(client: var): rect {
         const ipc = client.lastIpcObject;
         if (!ipc || !ipc.at || !ipc.size)
             return Qt.rect(0, 0, 0, 0);
         return Qt.rect(ipc.at[0] - screen.x, ipc.at[1] - screen.y, ipc.size[0], ipc.size[1]);
     }
 
-    function sortClients(order: var): list<HyprlandToplevel> {
+    function sortClients(order: var): list<QtObject> {
         const mon = Hypr.monitorFor(screen);
         if (!mon)
             return [];
@@ -170,7 +170,7 @@ Item {
             model: root.clients
 
             ShaderEffect {
-                required property HyprlandToplevel modelData
+                required property var modelData
                 required property int index
                 readonly property rect rect: root.rectForClient(modelData)
 
@@ -232,7 +232,7 @@ Item {
         model: root.clients
 
         ShaderEffect {
-            required property HyprlandToplevel modelData
+            required property var modelData
             required property int index
             readonly property rect rect: root.rectForClient(modelData)
 

@@ -21,7 +21,7 @@ Item {
     required property int index
     required property string activeWsAddress
     required property string ws
-    required property HyprlandMonitor monitor
+    required property var monitor
     required property ShellScreen screen
 
     required property int displayType
@@ -34,7 +34,7 @@ Item {
     // number, so a bar of shapes can be read as numbers without changing the display type
     property bool revealNumber: false
 
-    readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
+    readonly property list<QtObject> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
     readonly property bool isOccupied: toplevels.length > 0
     readonly property bool hasWindows: isOccupied && showWindows && Config.bar.workspaces.maxWindowIcons > 0
     // Off by default: the window icons stay decorative unless the actions are turned on
@@ -438,7 +438,7 @@ Item {
 
         property string name
         readonly property string icon: Icons.matchIconRuleList(Hypr.trimWsName(name), root.iconRules)
-        readonly property HyprlandWorkspace wsObj: Hypr.workspaceByAddress(root.ws) ?? null
+        readonly property var wsObj: Hypr.workspaceByAddress(root.ws) ?? null
 
         readonly property Connections conn: Connections {
             function onNameChanged(): void {

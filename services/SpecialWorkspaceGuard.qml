@@ -24,12 +24,12 @@ Singleton {
     }
 
     // The workspace a window pulled out of a special workspace should land on
-    function regularWorkspaceOn(monitor: HyprlandMonitor): int {
+    function regularWorkspaceOn(monitor: var): int {
         const id = monitor?.activeWorkspace?.id ?? -1;
         return id > 0 ? id : -1;
     }
 
-    function evacuate(name: string, monitor: HyprlandMonitor): void {
+    function evacuate(name: string, monitor: var): void {
         const target = regularWorkspaceOn(monitor);
         if (target < 0)
             return;

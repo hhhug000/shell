@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Caelestia.Config
 import Caelestia.Scheme
 import qs.components
@@ -18,7 +17,7 @@ StyledRect {
     required property ShellScreen screen
     required property bool fullscreen
 
-    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
+    readonly property var monitor: Hypr.monitorFor(screen)
     readonly property int activeWsId: monitor?.activeWorkspace?.id ?? 1
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
     readonly property int displayType: Config.bar.workspaces.displayType
@@ -38,7 +37,7 @@ StyledRect {
 
         const allMonitors = !Config.bar.workspaces.perMonitor;
         const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
-        const workspaces = Hypr.workspaces.values.filter(w => w.id > 0 && (allMonitors || w.monitor === root.monitor) && (w.id === activeWsId || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
+        const workspaces = Hypr.workspaces.values.filter(w => w.id > 0 && (allMonitors || Hypr.isWorkspaceOn(w, root.monitor)) && (w.id === activeWsId || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
         const currentIdx = workspaces.findIndex(w => w.id === activeWsId);
         if (currentIdx < 0)
             return [];
@@ -76,7 +75,7 @@ StyledRect {
                 required property int modelData
 
                 readonly property int ws: modelData
-                readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(String(ws), GlobalConfig.bar.workspaces.ignoredTags)
+                readonly property list<QtObject> toplevels: Hypr.toplevelsForWs(String(ws), GlobalConfig.bar.workspaces.ignoredTags)
                 readonly property bool occupied: toplevels.length > 0
                 readonly property bool focused: ws === root.activeWsId
                 readonly property bool hasWindows: occupied && root.showWindows

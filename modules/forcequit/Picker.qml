@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Widgets
 import Caelestia.Config
@@ -22,7 +21,7 @@ MouseArea {
     required property ShellScreen screen
 
     // The window under the cursor, or null over the desktop or another screen
-    property HyprlandToplevel target: null
+    property var target: null
     readonly property var ipc: target?.lastIpcObject ?? null
     readonly property int pid: ipc?.pid ?? -1
     readonly property string appClass: ipc?.class ?? ""
