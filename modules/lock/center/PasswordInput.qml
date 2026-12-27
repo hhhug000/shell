@@ -60,7 +60,7 @@ StyledRect {
         Anim {}
     }
 
-    // Asked again on every lock and after the intro (LockSurface.qml), since the surface and this
+    // Asked again on every lock and after the intro (LockContent.qml), since the surface and this
     // field outlive any one lock
     Connections {
         function onFocusPasswordRequested(): void {

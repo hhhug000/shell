@@ -62,6 +62,8 @@ class ScreenCapture : public QQuickPaintedItem {
     Q_PROPERTY(caelestia::shell::components::CaptureSession* session READ session WRITE setSession NOTIFY sessionChanged
             REQUIRED)
     Q_PROPERTY(QImage image READ image NOTIFY imageChanged FINAL)
+    // NOTE(fork): whether there is a picture
+    Q_PROPERTY(bool taken READ taken NOTIFY imageChanged FINAL)
 
 public:
     explicit ScreenCapture(QQuickItem* parent = nullptr);
@@ -72,6 +74,8 @@ public:
     void setSession(CaptureSession* session);
 
     [[nodiscard]] QImage image() const;
+
+    [[nodiscard]] bool taken() const { return !m_image.isNull(); }
 
 signals:
     void sessionChanged();

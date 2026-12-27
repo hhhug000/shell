@@ -86,7 +86,7 @@ class LockConfig : public settings::ObjectNode {
         }))
     CONFIG_PROPERTY(bool, useWallpaper, false)
     // NOTE(fork): how strongly the background is blurred behind the lock UI, 0 (sharp) to 1 (the
-    // original full blur) - modules/lock/LockSurface.qml
+    // original full blur) - modules/lock/LockContent.qml
     CONFIG_PROPERTY(qreal, blur, 1.0)
     // NOTE(fork): an image (or video) shown only on the lock screen, in place of both the desktop
     // wallpaper and the session capture. Empty keeps those as they were. Set from Nexus, which
@@ -104,7 +104,7 @@ class LockConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, autoSubmitPassword, false)
     CONFIG_PROPERTY(bool, hideNotifs, false)
     // NOTE(fork): the lock UI fades out after hideIdleDelay seconds with no pointer movement or
-    // keystroke, leaving only the background behind it (modules/lock/LockSurface.qml). Worth
+    // keystroke, leaving only the background behind it (modules/lock/LockContent.qml). Worth
     // pairing with useWallpaper, since the background is otherwise a capture of the session
     CONFIG_PROPERTY(bool, hideIdle, false)
     CONFIG_PROPERTY(int, hideIdleDelay, 30)

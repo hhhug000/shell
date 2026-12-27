@@ -15,14 +15,11 @@
 #include <qloggingcategory.h>
 #include <qqmlengine.h>
 #include <qsavefile.h>
-#include <qsocketnotifier.h>
 #include <qstandardpaths.h>
 
-#include <fcntl.h>
-#include <unistd.h>
-
 #include <algorithm>
-#include <csignal>
+
+#include "util/plasma.hpp"
 
 Q_LOGGING_CATEGORY(lcKWinShortcuts, "caelestia.services.kwinshortcuts", QtInfoMsg)
 
@@ -65,14 +62,6 @@ constexpr uint k_isDefault = 8;
 
 // It answers at once or not at all, and the shell waits for it
 constexpr int k_timeout = 1000;
-
-// The end of the pipe the signal handler writes to
-int g_termPipe = -1;
-
-void onTerm(int) {
-    const char byte = 0;
-    [[maybe_unused]] const auto written = write(g_termPipe, &byte, 1);
-}
 
 QList<int> trimmed(QList<int> keys) {
     while (!keys.isEmpty() && keys.last() == 0)
@@ -270,33 +259,9 @@ void KWinShortcuts::connectService() {
     bus.connect(k_service, path, component, u"globalShortcutReleased"_s, this, SLOT(onReleased(QString, QString)));
     bus.connect(k_service, k_path, k_interface, u"yourShortcutsChanged"_s, this, SLOT(onKeysChanged(QDBusMessage)));
 
-    connect(qApp, &QCoreApplication::aboutToQuit, this, &KWinShortcuts::release);
-    listenForTerm();
-}
-
-// Logging out ends the shell this way, which on its own leaves no time to give anything back
-void KWinShortcuts::listenForTerm() {
-    struct sigaction current = {};
-    if (sigaction(SIGTERM, nullptr, &current) != 0 || current.sa_handler != SIG_DFL)
-        return;
-
-    int ends[2];
-    if (pipe2(ends, O_CLOEXEC | O_NONBLOCK) != 0)
-        return;
-    g_termPipe = ends[1];
-
-    auto* const notifier = new QSocketNotifier(ends[0], QSocketNotifier::Read, this);
-    connect(notifier, &QSocketNotifier::activated, this, [this] {
+    util::plasma::beforeExit([this] {
         release();
-        // And then what would have happened anyway
-        std::signal(SIGTERM, SIG_DFL);
-        std::raise(SIGTERM);
     });
-
-    struct sigaction action = {};
-    action.sa_handler = onTerm;
-    action.sa_flags = SA_RESTART;
-    sigaction(SIGTERM, &action, nullptr);
 }
 
 void KWinShortcuts::sync() {

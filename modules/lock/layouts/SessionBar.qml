@@ -134,7 +134,7 @@ StyledRect {
         }
 
         // A HoverHandler rather than the MouseArea's own hover: the lock surface lays a full-screen
-        // layer of HoverHandlers over everything to notice the pointer moving (LockSurface.qml's
+        // layer of HoverHandlers over everything to notice the pointer moving (LockContent.qml's
         // activityLayer), and hover handlers share the pointer side by side where a MouseArea's
         // hover tracking can be shut out by them
         HoverHandler {

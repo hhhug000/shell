@@ -58,5 +58,7 @@ if("shell" IN_LIST ENABLE_MODULES)
     file(WRITE "${CMAKE_BINARY_DIR}/qml/shell.qml" "${SHELL_QML}")
     install(FILES "${CMAKE_BINARY_DIR}/qml/shell.qml" DESTINATION "${INSTALL_QSCONFDIR}")
 
+    # NOTE(fork): the lock screen's part that KDE's own locker runs. Where KDE looks for it, so not with the rest
+    install(DIRECTORY kde/novae.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/plasma/shells")
     install(FILES LICENSE DESTINATION "${INSTALL_QSCONFDIR}")
 endif()

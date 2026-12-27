@@ -20,11 +20,14 @@ Scope {
         Failed
     }
 
-    required property WlSessionLock lock
+    required property QtObject lock
 
-    readonly property alias passwd: passwd
-    readonly property alias fprint: fprint
-    readonly property alias face: face
+    // NOTE(fork): on KDE Plasma its own locker checks everything (see kwinlock.hpp), and these stand in for
+    // it with what it tells, for the lock screen to show the same way
+    readonly property bool onKWin: root.lock instanceof KWinLock
+    readonly property var passwd: onKWin ? kwinPasswd : passwd
+    readonly property var fprint: onKWin ? kwinFprint : fprint
+    readonly property var face: onKWin ? kwinFace : face
 
     // Name of both the PAM config in assets/pam.d and the provider's executable
     readonly property string faceAuthProvider: {
@@ -76,7 +79,7 @@ Scope {
     }
 
     function updateAutoSubmit(): void {
-        if (!GlobalConfig.lock.autoSubmitPassword || root.storedPasswordHash === "" || root.buffer.length === 0 || passwd.active || root.state === Pam.MaxTries) {
+        if (root.onKWin || !GlobalConfig.lock.autoSubmitPassword || root.storedPasswordHash === "" || root.buffer.length === 0 || passwd.active || root.state === Pam.MaxTries) {
             autoSubmitTimer.stop();
             return;
         }
@@ -95,6 +98,8 @@ Scope {
     }
 
     function restartFprint(): void {
+        if (root.onKWin)
+            return;
         fprint.reset();
         if (fprint.canAttempt)
             fprint.start();
@@ -164,6 +169,77 @@ Scope {
         }
     }
 
+    QtObject {
+        id: kwinPasswd
+
+        readonly property bool active: (root.lock as KWinLock)?.checking ?? false
+
+        function start(): void {
+            (root.lock as KWinLock)?.submit();
+        }
+
+        function abort(): void {
+        }
+    }
+
+    QtObject {
+        id: kwinFprint
+
+        readonly property bool available: (root.lock as KWinLock)?.fingerprint ?? false
+        readonly property bool active: available
+        readonly property bool canAttempt: available
+        readonly property int maxTries: GlobalConfig.lock.maxFprintTries
+        property int tries
+        property int state
+        property string message
+        property string errorMessage
+    }
+
+    QtObject {
+        id: kwinFace
+
+        readonly property bool available: false
+        readonly property bool active: false
+        readonly property bool canAttempt: false
+        readonly property int maxTries: 0
+        readonly property int tries: 0
+        readonly property int state: Pam.None
+        readonly property string message: ""
+        readonly property string errorMessage: ""
+    }
+
+    Connections {
+        function onTypedChanged(): void {
+            // Only as many as there are: what they are never leaves KDE's locker
+            root.buffer = "•".repeat((root.lock as KWinLock).typed);
+        }
+
+        function onCheckingChanged(): void {
+            if ((root.lock as KWinLock).checking)
+                root.lockMessage = "";
+        }
+
+        function onPasswordRefused(): void {
+            kwinFprint.state = Pam.None;
+            root.state = Pam.Failed;
+            root.flashMsg();
+            pwdStateReset.restart();
+        }
+
+        function onFingerprintRefused(): void {
+            kwinFprint.tries++;
+            kwinFprint.state = Pam.Failed;
+            root.flashMsg();
+            pwdStateReset.restart();
+        }
+
+        function onMessageReceived(text: string): void {
+            root.lockMessage = root.lockMessage ? `${root.lockMessage}\n${text}` : text;
+        }
+
+        target: root.onKWin ? root.lock : null
+    }
+
     Timer {
         id: autoSubmitTimer
 
@@ -200,6 +276,7 @@ Scope {
         onTriggered: {
             if (root.state !== Pam.MaxTries)
                 root.state = Pam.None;
+            kwinFprint.state = Pam.None;
         }
     }
 
@@ -225,6 +302,8 @@ Scope {
 
     Connections {
         function onResumed(): void {
+            if (root.onKWin)
+                return;
             fprint.checkAvailable();
             if (fprint.canAttempt && !fprint.active)
                 fprint.start();
@@ -237,7 +316,13 @@ Scope {
 
     Connections {
         function onSecureChanged(): void {
-            if (root.lock.secure) {
+            if (root.onKWin) {
+                root.buffer = "";
+                root.state = Pam.None;
+                root.lockMessage = "";
+                kwinFprint.tries = 0;
+                kwinFprint.state = Pam.None;
+            } else if (root.lock.secure) {
                 fprint.checkAvailable();
                 face.checkAvailable();
                 fprint.reset();
@@ -268,14 +353,14 @@ Scope {
         function onEnableFaceAuthChanged(): void {
             if (!GlobalConfig.lock.enableFaceAuth && face.active)
                 face.abort();
-            else if (root.lock.secure)
+            else if (root.lock.secure && !root.onKWin)
                 face.checkAvailable();
         }
 
         function onFaceAuthProviderChanged(): void {
             if (face.active)
                 face.abort();
-            if (root.lock.secure)
+            if (root.lock.secure && !root.onKWin)
                 face.checkAvailable();
         }
 

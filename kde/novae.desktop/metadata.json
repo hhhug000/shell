@@ -1,0 +1,10 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Description": "What KDE's screen locker shows and takes the password with under the Novae lock screen",
+        "Id": "novae.desktop",
+        "License": "GPL-3.0-only",
+        "Name": "Novae"
+    },
+    "X-Plasma-APIVersion": "2"
+}

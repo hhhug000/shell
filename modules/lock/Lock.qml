@@ -12,6 +12,9 @@ import Quickshell.Io
 Scope {
     id: root
 
+    // NOTE(fork): the one of the two that does the locking here. The other is never used
+    readonly property QtObject lock: Hypr.onKWin ? kwinLock : sessionLock
+
     // Hyprland can remove a monitor before Qt drops its screen, and its temporary FALLBACK
     // output can disappear as soon as a real monitor returns. Capturing either of those makes
     // Hyprland drop the client on the next resume, so only screens both sides still agree on are
@@ -30,8 +33,39 @@ Scope {
             SessionManager.lockRequested();
     })
 
+    KWinLock {
+        id: kwinLock
+
+        // Screens there is still a picture to take of, before KDE locks and there is nothing to see
+        property int uncaptured
+
+        onLockedChanged: {
+            SoundEffects.play(locked ? "screenLock" : "screenUnlock");
+            uncaptured = locked ? Quickshell.screens.length : 0;
+        }
+        onSecureChanged: SessionManager.locked = secure
+    }
+
+    Variants {
+        model: kwinLock.locked ? Quickshell.screens : []
+
+        KWinLockSurface {
+            required property ShellScreen modelData
+
+            screen: modelData
+            lock: kwinLock
+            pam: pam
+            // Locked by KDE already, so a picture would be of the locker
+            captureScreen: !kwinLock.secure && root.captureScreens.includes(modelData) ? modelData : null
+            onCaptured: {
+                if (--kwinLock.uncaptured === 0)
+                    kwinLock.hold();
+            }
+        }
+    }
+
     WlSessionLock {
-        id: lock
+        id: sessionLock
 
         signal unlock
 
@@ -39,14 +73,15 @@ Scope {
         onSecureChanged: SessionManager.locked = secure
 
         LockSurface {
-            lock: lock
+            lock: sessionLock
             pam: pam
             captureScreen: root.captureScreens.includes(screen) ? screen : null
         }
     }
 
+    // KDE's locker is still there if the shell dies, and the lock screen goes back over it by itself
     Recovery {
-        lock: lock
+        lock: sessionLock
     }
 
     // NOTE(fork): published so anything outside the lock can tell the session is locked, e.g. the
@@ -54,12 +89,12 @@ Scope {
     Binding {
         target: ShellState
         property: "sessionLocked"
-        value: lock.locked
+        value: root.lock.locked
     }
 
     Connections {
         function onLockRequested(): void {
-            lock.locked = true;
+            root.lock.locked = true;
         }
 
         target: ShellState
@@ -68,18 +103,21 @@ Scope {
     Pam {
         id: pam
 
-        lock: lock
+        lock: root.lock
     }
 
     Connections {
         function onLockRequested(): void {
-            lock.locked = true;
-            Qt.callLater(() => SessionManager.locked = lock.locked);
+            root.lock.locked = true;
+            Qt.callLater(() => SessionManager.locked = root.lock.locked);
         }
 
         function onUnlockRequested(): void {
-            if (lock.locked)
-                lock.unlock();
+            // KDE has to unlock before anything goes away
+            if (Hypr.onKWin)
+                kwinLock.release();
+            else if (sessionLock.locked)
+                sessionLock.unlock();
         }
 
         target: SessionManager
@@ -89,7 +127,7 @@ Scope {
         property bool primed: false
 
         asynchronous: true
-        active: !primed && !lock.locked && root.captureScreens.length > 0
+        active: !Hypr.onKWin && !primed && !sessionLock.locked && root.captureScreens.length > 0
         onLoaded: primed = true
 
         // Force a load of a screencopy so the one in the lock works

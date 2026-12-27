@@ -65,7 +65,6 @@ private:
     void sync();
     void release();
     void connectService();
-    void listenForTerm();
     void registerAction(const QString& name, Action& action);
     void take(const Keys& keys);
     void giveBackUnused();
