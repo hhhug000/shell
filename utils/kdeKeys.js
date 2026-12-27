@@ -4,7 +4,7 @@
 // them. Where it could be done they are the ones of the Hyprland config (kb* in hypr/variables.lua).
 // They can be changed in System Settings, under Shortcuts > Novae, and ones with no keys here are only
 // there for that. A shortcut that is not here is not offered on KDE: what it does needs Hyprland, or KDE
-// has its own for it (locking, screenshots and Alt+Tab)
+// has its own for it (locking and Alt+Tab)
 const defaults = {
     launcher: ["Meta"],
     overview: ["Meta+Tab"],
@@ -21,6 +21,10 @@ const defaults = {
     forceQuit: ["Ctrl+Alt+Esc"],
     tray: [],
     timer: [],
+
+    screenshot: ["Print", "Meta+Shift+Alt+S"],
+    screenshotFreeze: ["Meta+Shift+S"],
+    ocr: ["Meta+Shift+O"],
 
     clearNotifs: ["Ctrl+Alt+C"],
     toggleDnd: ["Meta+Shift+D"],

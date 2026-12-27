@@ -8,6 +8,9 @@
 
 #include <algorithm>
 
+#include "util/plasma.hpp"
+#include "kwinscreenshot.hpp"
+
 namespace caelestia::shell::components {
 
 CaptureSession::CaptureSession(QObject* parent)
@@ -21,6 +24,15 @@ CaptureSession::CaptureSession(QObject* parent)
 }
 
 QFuture<QImage> CaptureSession::capture(const QScreen* screen) {
+    const auto keep = [this, screen](QImage image) {
+        m_images.insert(screen, image);
+        return image;
+    };
+
+    // NOTE(fork): KWin has none of the protocols the lib uses
+    if (util::plasma::isSession())
+        return captureWithKWin(screen->name()).then(this, keep);
+
     if (!screenshot::isSupported()) {
         if (!m_unsupportedEmitted) {
             m_unsupportedEmitted = true;
@@ -29,10 +41,7 @@ QFuture<QImage> CaptureSession::capture(const QScreen* screen) {
         return {};
     }
 
-    return screenshot::capture(screen).then(this, [this, screen](QImage image) {
-        m_images.insert(screen, image);
-        return image;
-    });
+    return screenshot::capture(screen).then(this, keep);
 }
 
 void CaptureSession::save(const QRect& region) {

@@ -41,13 +41,14 @@ Item {
         if (!wsAddress)
             return [];
 
-        return Hypr.toplevelsForWs(wsAddress).sort((a, b) => {
+        // NOTE(fork): a minimised window is still on its workspace on KWin, and one can be on another screen
+        return Hypr.toplevelsForWs(wsAddress).filter(c => !Hypr.onKWin || (!c.minimized && c.monitor === mon)).sort((a, b) => {
             // Pinned first, then fullscreen, then floating, then by stacking order
             const ac = a?.lastIpcObject;
             const bc = b?.lastIpcObject;
             if (!ac || !bc)
                 return !ac - !bc; // Missing IPC last
-            return (bc.pinned - ac.pinned) || ((bc.fullscreen !== 0) - (ac.fullscreen !== 0)) || (bc.floating - ac.floating) || ((order[bc.address] ?? -1) - (order[ac.address] ?? -1));
+            return (bc.pinned - ac.pinned) || ((bc.fullscreen !== 0) - (ac.fullscreen !== 0)) || (bc.floating - ac.floating) || ((order[bc.address] ?? -1000) - (order[ac.address] ?? -1000));
         });
     }
 
@@ -58,6 +59,17 @@ Item {
     }
 
     function refreshZOrder(): void {
+        // NOTE(fork): KWin's windows are in the order they were last used in, which is how they are stacked
+        if (Hypr.onKWin) {
+            const order = {};
+            for (const c of Hypr.toplevels.values)
+                order[c.address] = -(c.lastIpcObject?.focusHistoryID ?? 999) - 1;
+            zOrder = order;
+            if (freeze)
+                clients = sortClients(order);
+            return;
+        }
+
         Hypr.extras.batchRequest(["j/clients"], list => {
             if (typeof list !== "object")
                 return;

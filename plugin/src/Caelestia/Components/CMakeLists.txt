@@ -16,14 +16,18 @@ qml_module(caelestia-components
         imageexporter.cpp
         imageloader.cpp
         screencapture.cpp
+        kwinscreenshot.cpp
         annotationshape.cpp
         annotationdocument.cpp
         annotationcanvas.cpp
     LIBRARIES
+        Qt::Concurrent
+        Qt::DBus
         Qt::Gui
         Qt::Quick
         Qt::QmlModels
         caelestia-core
+        caelestia-util
         caelestia::caelestia
     DEPENDENCIES
         Caelestia

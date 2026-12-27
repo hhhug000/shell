@@ -29,6 +29,7 @@ add_library(caelestia-util STATIC
     src/util/i18n.cpp
     src/util/mediatypes.cpp
     src/util/metaenum.cpp
+    src/util/plasma.cpp
     src/util/refgated.cpp
 )
 qt_extract_metatypes(caelestia-util)

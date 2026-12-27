@@ -10,6 +10,7 @@
 
 #include <algorithm>
 
+#include "util/plasma.hpp"
 #include "plasmawindows.hpp"
 
 Q_LOGGING_CATEGORY(lcKWin, "caelestia.services.kwin", QtInfoMsg)
@@ -203,14 +204,14 @@ void KWinToplevel::update(KWinWorkspace* workspace, KWinMonitor* monitor, int fo
 
 KWin::KWin(QObject* parent)
     : QObject(parent)
-    , m_available(!qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE") &&
-                  qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(u':').contains(u"KDE"_s) &&
-                  QGuiApplication::platformName().startsWith("wayland"_L1))
+    , m_available(util::plasma::isSession())
     , m_monitors(new KWinList(this))
     , m_workspaces(new KWinList(this))
     , m_toplevels(new KWinList(this)) {
     if (!m_available)
         return;
+
+    util::plasma::requestAccess();
 
     // A lot changes at once when a window opens or moves, and only the end of it matters
     m_updateTimer.setSingleShot(true);
