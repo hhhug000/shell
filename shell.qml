@@ -119,6 +119,7 @@ ShellRoot {
 
     // Daemons
     Shortcuts {}
+    KWinBinds {}
     IpcReceiver {}
     BatteryMonitor {}
     BlurController {}

@@ -9,6 +9,7 @@
 #include <qstringlist.h>
 #include <qtimer.h>
 #include <qvariant.h>
+#include <qwindow.h>
 
 #include <functional>
 
@@ -238,6 +239,9 @@ public:
     Q_INVOKABLE void closeWindow(const QString& address);
     Q_INVOKABLE void minimizeWindow(const QString& address);
     Q_INVOKABLE void moveWindowToWorkspace(const QString& address, int workspace, bool follow = false);
+    // For a panel that closed but whose window is still there. KWin leaves the keyboard with it, and typing
+    // goes nowhere until something is clicked, so it goes back to the window that had it before
+    Q_INVOKABLE void letGoOfKeyboard(QObject* window);
 
 signals:
     void windowsAllowedChanged();
@@ -253,6 +257,7 @@ private:
     void readFocusedScreen();
     void schedule();
     void update();
+    void refocus();
     void withDesktop(int number, const std::function<void(KWinWorkspace*)>& action);
     void setCurrentDesktop(const KWinWorkspace* workspace);
     [[nodiscard]] KWinWorkspace* workspaceAt(int number) const;
@@ -288,6 +293,8 @@ private:
     // What is waiting on a desktop that is still being made
     QList<std::pair<int, std::function<void(KWinWorkspace*)>>> m_waiting;
     QTimer m_updateTimer;
+    QTimer m_refocusTimer;
+    QPointer<QWindow> m_letGo;
 };
 
 } // namespace caelestia::shell::services::kwin

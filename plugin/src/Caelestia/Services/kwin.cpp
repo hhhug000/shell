@@ -6,6 +6,7 @@
 #include <qdbuspendingreply.h>
 #include <qguiapplication.h>
 #include <qloggingcategory.h>
+#include <qwindow.h>
 
 #include <algorithm>
 
@@ -215,6 +216,15 @@ KWin::KWin(QObject* parent)
     m_updateTimer.setSingleShot(true);
     m_updateTimer.setInterval(0);
     connect(&m_updateTimer, &QTimer::timeout, this, &KWin::update);
+
+    // KWin settles on another window by itself within this when there is one for it to go to
+    m_refocusTimer.setSingleShot(true);
+    m_refocusTimer.setInterval(30);
+    connect(&m_refocusTimer, &QTimer::timeout, this, &KWin::refocus);
+    connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, [this](const QWindow* window) {
+        if (!window)
+            m_refocusTimer.start();
+    });
 
     connect(qGuiApp, &QGuiApplication::screenAdded, this, &KWin::schedule);
     connect(qGuiApp, &QGuiApplication::screenRemoved, this, &KWin::schedule);
@@ -520,6 +530,30 @@ void KWin::focusWindow(const QString& address) {
     if (window->has(State::state_minimized))
         window->setFlag(State::state_minimized, false);
     window->setFlag(State::state_active, true);
+}
+
+void KWin::letGoOfKeyboard(QObject* window) {
+    if (!m_available)
+        return;
+    m_letGo = qobject_cast<QWindow*>(window);
+    m_refocusTimer.start();
+}
+
+void KWin::refocus() {
+    // The one that let go still counts as having it. Any other of the shell's does have it
+    const auto* const holder = qGuiApp->focusWindow();
+    if ((holder && holder != m_letGo) || !m_lastActive.isEmpty())
+        return;
+    for (const auto& uuid : std::as_const(m_focusOrder)) {
+        const auto* toplevel = m_windows.value(uuid);
+        auto* window = toplevel ? toplevel->window() : nullptr;
+        if (!window || !window->ready || isPanel(window) || window->has(State::state_minimized))
+            continue;
+        if (!window->desktops.isEmpty() && !window->desktops.contains(m_currentDesktop))
+            continue;
+        window->setFlag(State::state_active, true);
+        return;
+    }
 }
 
 void KWin::closeWindow(const QString& address) {

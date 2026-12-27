@@ -45,6 +45,7 @@ qml_module(caelestia-services
         kdeconnectdaemon.cpp
         recorder.cpp
         kwin.cpp
+        kwinshortcuts.cpp
         plasmawindows.cpp
     LIBRARIES
         Qt::Concurrent

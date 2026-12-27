@@ -8,6 +8,7 @@ import Caelestia.State
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
+import "../utils/kdeKeys.js" as KdeKeys
 
 Scope {
     id: root
@@ -460,7 +461,8 @@ Scope {
                 pluginShortcutComp.createObject(pluginShortcut, {
                     actionId: modelData,
                     name: `plugin-${modelData}`,
-                    description: Plugins.actions[modelData]?.name ?? ""
+                    description: Plugins.actions[modelData]?.name ?? "",
+                    kdeKeys: Hypr.pluginBinds[modelData] ? [KdeKeys.fromHyprland(Hypr.pluginBinds[modelData])] : []
                 });
             }
 
